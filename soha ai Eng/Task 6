@@ -1,0 +1,115 @@
+
+import re
+
+
+def clean_name(name):
+    """Remove extra spaces and format English names in title case."""
+    name = " ".join(name.strip().split())
+    return name.title()
+
+
+def clean_phone(phone):
+    """Normalize phone formatting and convert +20 to 0."""
+    phone = phone.strip()
+
+    if phone.startswith("+20"):
+        phone = "0" + phone[3:]
+
+    phone = re.sub(r"[\s\-()]", "", phone)
+
+    return phone
+
+
+def clean_email(email):
+    """Remove surrounding spaces and normalize email capitalization."""
+    return email.strip().lower()
+
+
+def validate_phone(phone):
+    reasons = []
+
+    if len(phone) != 11:
+        reasons.append("Invalid phone number length.")
+
+    if not phone.isdigit():
+        reasons.append("Phone number contains non-digit characters.")
+
+    if not phone.startswith(("010", "011", "012", "015")):
+        reasons.append("Invalid phone number prefix.")
+
+    return reasons
+
+
+def validate_email(email):
+    reasons = []
+
+    if email.count("@") != 1:
+        reasons.append("Invalid email address.")
+    else:
+        username, domain = email.split("@")
+
+        if not username or not domain:
+            reasons.append("Invalid email address.")
+
+    if not email.endswith((".com", ".eg")):
+        reasons.append("Invalid email extension.")
+
+    return reasons
+
+
+def process_contacts(input_file, clean_file, rejected_file):
+    total = 0
+    valid_count = 0
+    rejected_count = 0
+
+    with open(input_file, "r", encoding="utf-8") as source, \
+            open(clean_file, "w", encoding="utf-8") as clean_output, \
+            open(rejected_file, "w", encoding="utf-8") as rejected_output:
+
+        for line_number, line in enumerate(source, start=1):
+            if not line.strip():
+                continue
+
+            total += 1
+            fields = line.rstrip("\n").split(";")
+
+            if len(fields) != 3:
+                rejected_count += 1
+                rejected_output.write(
+                    f"Line {line_number}: {line.strip()}; "
+                    "Rejection reason: Invalid record format.\n"
+                )
+                continue
+
+            name, phone, email = fields
+
+            name = clean_name(name)
+            phone = clean_phone(phone)
+            email = clean_email(email)
+
+            reasons = validate_phone(phone)
+            reasons.extend(validate_email(email))
+
+            if reasons:
+                rejected_count += 1
+                rejected_output.write(
+                    f"{name};{phone};{email}; "
+                    f"Rejection reasons: {' '.join(reasons)}\n"
+                )
+            else:
+                valid_count += 1
+                clean_output.write(f"{name};{phone};{email}\n")
+
+    print(
+        f"Total: {total} | "
+        f"Valid: {valid_count} | "
+        f"Rejected: {rejected_count}"
+    )
+
+
+if __name__ == "__main__":
+    process_contacts(
+        "contacts_raw.txt",
+        "contacts_clean.txt",
+        "rejected.txt"
+    )
